@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pontanusstraat</title>
+<meta name="theme-color" content="#1f4fd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pontanus">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, glanceable, one job: when does my tram leave
+   IDEA: the electronic departure board at an Amsterdam tram stop
+   PICTURE: per platform, the next tram as one huge countdown, the rest as a board
+   COLOUR and TYPE: cobalt band, white cards, each line its own bright badge; Overpass (road-sign lettering), tabular numbers
+   LAYOUT: phone first, platforms stacked; side by side from ~640px */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef2fb,#0b1022);--ink:light-dark(#0e1630,#eef2ff);
+  --card:light-dark(#ffffff,#151c36);--line:light-dark(#e3e8f4,#252e52);
+  --muted:light-dark(#56617d,#9ba7c9);--band:light-dark(#1f4fd8,#1838a6);
+  --late:light-dark(#c8102e,#ff6b78);--ok:light-dark(#0b7a5c,#5fd3a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+header{background:var(--band);color:#fff;padding:calc(env(safe-area-inset-top) + 18px) max(5vw,18px) 22px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.kicker{margin:0 0 2px;font-size:14px;opacity:.85;display:flex;align-items:center;gap:8px}
+h1{margin:0;font-size:clamp(32px,9vw,48px);line-height:1.05;font-weight:800;letter-spacing:-.01em}
+.refresh{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;opacity:.95}
+.refresh button{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center;cursor:pointer}
+.refresh button:focus-visible,.chips button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.refresh svg{width:22px;height:22px}
+.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px max(5vw,18px) 4px;scrollbar-width:none}
+.chips button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Overpass,system-ui,sans-serif;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg{margin:12px max(5vw,18px) 0;padding:12px 14px;border-radius:14px;background:light-dark(#fff4d6,#3a3010);color:light-dark(#5a4300,#ffe08a);font-size:15px}
+.msg.err{background:light-dark(#ffe3e6,#3d1219);color:light-dark(#8a0f22,#ffb3bc)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;padding:14px max(5vw,18px) 8px;max-width:1240px;margin:0 auto}
+.board{background:var(--card);border-radius:20px;padding:16px 16px 6px;box-shadow:0 1px 0 var(--line),0 8px 24px light-dark(rgba(20,40,110,.08),rgba(0,0,0,.35))}
+.board h2{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--muted)}
+.board h2 b{color:var(--ink);font-weight:800}
+.next{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:6px 0 14px;border-bottom:2px solid var(--line)}
+.badge{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;color:#fff;font-weight:800;font-size:17px;line-height:1;padding-top:2px}
+.next .badge{width:52px;height:52px;border-radius:13px;font-size:26px}
+.dest{font-weight:600;font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+.next .dest{font-size:20px;font-weight:800}
+.sub{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:2px}
+.when{text-align:right;white-space:nowrap}
+.mins{font-weight:800;font-size:22px;line-height:1}
+.next .mins{font-size:clamp(44px,13vw,60px);letter-spacing:-.02em}
+.mins small{font-size:.42em;font-weight:600;margin-left:2px}
+.next .mins small{font-size:18px}
+.clock{display:block;font-size:13px;color:var(--muted);margin-top:3px}
+.late{color:var(--late);font-weight:600}.ontime{color:var(--ok)}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:1px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+.cancel .dest,.cancel .mins{text-decoration:line-through;opacity:.55}
+.empty{padding:18px 0 22px;color:var(--muted)}
+footer{max-width:1240px;margin:0 auto;padding:10px max(5vw,18px) calc(env(safe-area-inset-bottom) + 24px);font-size:13px;color:var(--muted)}
+footer a{color:inherit}
+@media (prefers-reduced-motion:reduce){.spin svg{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <p class="kicker"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M9 21l1.5-4M15 21l-1.5-4M12 4V2"/></svg>Tramhalte · Amsterdam-Oost</p>
+    <h1>Pontanusstraat</h1>
+  </div>
+  <div class="refresh">
+    <button id="reload" type="button" aria-label="Vernieuwen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    <span id="stamp">laden…</span>
+  </div>
+</header>
+<nav class="chips" id="chips" aria-label="Filter op lijn"></nav>
+<div id="notice"></div>
+<main id="boards"><section class="board"><p class="empty">Live vertrektijden ophalen…</p></section></main>
+<footer>Live data van <a href="https://ovapi.nl">OVapi</a>, ververst elke 30 seconden. Groene stip = tram rijdt en wordt live gevolgd; zonder stip = dienstregeling.</footer>
+<script>
+{
+  // Halte Pontanusstraat: één code per perron (beide richtingen). Andere halte? Zoek de codes op via https://halteviewer.ov-data.nl
+  const STOPS = ['30008103', '30008104'];
+  const API = 'https://v0.ovapi.nl/tpc/';
+  const REFRESH_MS = 30000, ROWS = 6;
+  const COLORS = ['#d1006f', '#e85d04', '#00897b', '#6a3df0', '#0077c8', '#9c2a8f', '#b5179e', '#2a9d8f'];
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} } };
+
+  // OVapi geeft Amsterdamse lokale tijd zonder tijdzone; omrekenen naar echte tijd.
+  const tzFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Amsterdam', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const clockFmt = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' });
+  const stampFmt = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function offset(t){ const p = {}; for (const x of tzFmt.formatToParts(new Date(t))) p[x.type] = x.value; return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - t; }
+  function amsTime(s){
+    const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)/.exec(s || ''); if (!m) return NaN;
+    const guess = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    let t = guess - offset(guess); const o2 = offset(t); if (guess - o2 !== t) t = guess - o2; return t;
+  }
+  function colorFor(line){ let h = 0; for (const c of String(line)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
+
+  // Verzamel alle ritten, ongeacht hoe diep OVapi ze nest.
+  function collect(node, out){
+    if (!node || typeof node !== 'object') return;
+    if ('ExpectedDepartureTime' in node || 'TargetDepartureTime' in node) { out.push(node); return; }
+    for (const v of Object.values(node)) collect(v, out);
+  }
+  function messages(node, out){
+    if (!node || typeof node !== 'object') return;
+    if (typeof node.MessageContent === 'string' && node.MessageContent.trim()) { out.add(node.MessageContent.trim()); return; }
+    for (const v of Object.values(node)) messages(v, out);
+  }
+
+  let data = null, lastOk = 0, filter = store.get('pontanus-filter') || 'alle', timer = null, busy = false;
+
+  function parse(json){
+    const platforms = [], notes = new Set();
+    for (const code of STOPS) {
+      const stop = json && json[code]; const raw = [];
+      if (stop) { collect(stop.Passes, raw); messages(stop.GeneralMessages, notes); }
+      const deps = raw.map(p => {
+        const exp = amsTime(p.ExpectedDepartureTime || p.TargetDepartureTime), plan = amsTime(p.TargetDepartureTime || p.ExpectedDepartureTime);
+        const st = String(p.TripStopStatus || '').toUpperCase();
+        return { line: String(p.LinePublicNumber || p.LinePlanningNumber || '?'), dest: p.DestinationName50 || p.DestinationCode || 'Onbekend',
+          type: String(p.TransportType || 'TRAM').toLowerCase(), exp, plan, status: st,
+          live: st === 'DRIVING' || st === 'ARRIVED', cancel: st === 'CANCEL' || p.IsCancelled === true };
+      }).filter(d => !isNaN(d.exp) && d.status !== 'PASSED' && d.status !== 'OFFROUTE').sort((a, b) => a.exp - b.exp);
+      platforms.push({ code, deps });
+    }
+    return { platforms, notes: [...notes] };
+  }
+
+  function whenHtml(d, now){
+    const min = Math.floor((d.exp - now) / 60000), delay = Math.round((d.exp - d.plan) / 60000);
+    const big = d.cancel ? 'vervalt' : min <= 0 ? 'nu' : min > 90 ? clockFmt.format(d.exp) : `${min}<small>min</small>`;
+    let sub = clockFmt.format(d.exp);
+    if (d.cancel) sub = clockFmt.format(d.plan);
+    else if (delay >= 1) sub = `${clockFmt.format(d.exp)} <span class="late">+${delay}</span>`;
+    else if (d.live) sub = `${clockFmt.format(d.exp)} <span class="ontime">op tijd</span>`;
+    return `<span class="mins">${big}</span><span class="clock">${d.live ? '<i class="live" title="live"></i>' : ''}${sub}</span>`;
+  }
+
+  function render(){
+    if (!data) return;
+    const now = Date.now();
+    const lines = [...new Set(data.platforms.flatMap(p => p.deps.map(d => d.line)))].sort((a, b) => a.localeCompare(b, 'nl', { numeric: true }));
+    if (filter !== 'alle' && !lines.includes(filter)) filter = 'alle';
+    $('chips').innerHTML = lines.length > 1 ? ['alle', ...lines].map(l => `<button type="button" data-l="${esc(l)}" aria-pressed="${l === filter}">${l === 'alle' ? 'Alle lijnen' : 'Lijn ' + esc(l)}</button>`).join('') : '';
+    $('boards').innerHTML = data.platforms.map(p => {
+      const deps = p.deps.filter(d => d.exp > now - 45000 && (filter === 'alle' || d.line === filter)).slice(0, ROWS);
+      const dests = [...new Set(p.deps.map(d => d.dest))].slice(0, 2);
+      const head = dests.length ? `Richting <b>${dests.map(esc).join(' / ')}</b>` : `Perron ${esc(p.code.slice(-1))}`;
+      if (!deps.length) return `<section class="board"><h2>${head}</h2><p class="empty">Geen vertrekken in de komende tijd.</p></section>`;
+      const [first, ...rest] = deps, badge = (d, cls = '') => `<span class="badge ${cls}" style="background:${colorFor(d.line)}">${esc(d.line)}</span>`;
+      return `<section class="board"><h2>${head}</h2>
+        <div class="next${first.cancel ? ' cancel' : ''}">${badge(first)}<span class="dest">${esc(first.dest)}<span class="sub">${first.type === 'bus' ? 'Bus' : 'Tram'} ${esc(first.line)}</span></span><span class="when">${whenHtml(first, now)}</span></div>
+        <ul>${rest.map(d => `<li class="${d.cancel ? 'cancel' : ''}">${badge(d)}<span class="dest">${esc(d.dest)}</span><span class="when">${whenHtml(d, now)}</span></li>`).join('')}</ul></section>`;
+    }).join('');
+    const old = lastOk && now - lastOk > 2 * REFRESH_MS + 5000;
+    $('notice').innerHTML = (old ? `<p class="msg err">Let op: deze tijden zijn van ${esc(stampFmt.format(lastOk))}. Geen verbinding?</p>` : '')
+      + data.notes.map(n => `<p class="msg">${esc(n)}</p>`).join('');
+  }
+
+  async function load(){
+    if (busy) return; busy = true; $('reload').parentElement.classList.add('spin');
+    const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await fetch(API + STOPS.join(','), { cache: 'no-store', signal: ctrl.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      data = parse(await res.json()); lastOk = Date.now();
+      $('stamp').textContent = stampFmt.format(lastOk);
+      render();
+    } catch (e) {
+      if (data) render();
+      else { $('boards').innerHTML = ''; $('notice').innerHTML = `<p class="msg err">Kan de live tijden nu niet ophalen. Check je internet en tik op vernieuwen.</p>`; }
+      $('stamp').textContent = 'offline';
+    } finally { clearTimeout(to); busy = false; $('reload').parentElement.classList.remove('spin'); }
+  }
+
+  function schedule(){ clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS); }
+
+  $('reload').addEventListener('click', () => { load(); schedule(); });
+  $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.l; store.set('pontanus-filter', filter); render(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); schedule(); } });
+  setInterval(render, 10000);
+  load(); schedule();
+}
+</script>
+</body>
+</html>
